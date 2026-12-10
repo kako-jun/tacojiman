@@ -1,9 +1,9 @@
 /**
  * #39: ローカルストレージ経由の永続化レイヤー。
  *
- * - 進捗 Lv (0-10) と総プレイ回数を保持する `tacojiman_progress`
- * - ハイスコアを保持する `tacojiman_high_score`
- * - プレイヤー名を再利用するための `tacojiman_player_name`
+ * - 進捗 Lv (0-10) と総プレイ回数を保持する `tacojiman:progress`
+ * - ハイスコアを保持する `tacojiman:high_score`
+ * - プレイヤー名を再利用するための `tacojiman:player_name`
  *
  * zod を導入していないので、JSON.parse 後に `typeof` で素朴に検証する。
  * 不正値・パース失敗は console.warn したうえでデフォルトを返す。
@@ -26,9 +26,9 @@ export interface TacojimanHighScore {
 }
 
 const STORAGE_KEYS = {
-  progress: 'tacojiman_progress',
-  highScore: 'tacojiman_high_score',
-  playerName: 'tacojiman_player_name',
+  progress: 'tacojiman:progress',
+  highScore: 'tacojiman:high_score',
+  playerName: 'tacojiman:player_name',
 } as const
 
 export const PROGRESS_LEVEL_MAX = 10
