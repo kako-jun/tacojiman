@@ -1,9 +1,11 @@
 /**
  * #39: ローカルストレージ経由の永続化レイヤー。
  *
- * - 進捗 Lv (0-10) と総プレイ回数を保持する `tacojiman_progress`
- * - ハイスコアを保持する `tacojiman_high_score`
- * - プレイヤー名を再利用するための `tacojiman_player_name`
+ * localStorage キー `tacojiman` の JSON 1 つに全部入れる:
+ * `{ progress: {level,totalPlays}, highScore: {score,achievedAt,playerName}, playerName: string }`
+ * - progress: 進捗 Lv (0-10) と総プレイ回数
+ * - highScore: ハイスコア
+ * - playerName: 再利用するプレイヤー名
  *
  * zod を導入していないので、JSON.parse 後に `typeof` で素朴に検証する。
  * 不正値・パース失敗は console.warn したうえでデフォルトを返す。
@@ -25,10 +27,12 @@ export interface TacojimanHighScore {
   playerName: string
 }
 
-const STORAGE_KEYS = {
-  progress: 'tacojiman_progress',
-  highScore: 'tacojiman_high_score',
-  playerName: 'tacojiman_player_name',
+/** localStorage のキーはこの 1 つだけ。値は JSON オブジェクト。 */
+const STORAGE_KEY = 'tacojiman'
+const FIELDS = {
+  progress: 'progress',
+  highScore: 'highScore',
+  playerName: 'playerName',
 } as const
 
 export const PROGRESS_LEVEL_MAX = 10
@@ -96,31 +100,55 @@ function getStorage(): Storage | null {
   }
 }
 
-function readJson<T>(
-  key: string,
+/** 空でも壊れていても、必ずプレーンオブジェクトを返す。例外は外へ出さない。 */
+function readRoot(): Record<string, unknown> {
+  const storage = getStorage()
+  if (storage === null) return {}
+  try {
+    const raw = storage.getItem(STORAGE_KEY)
+    if (raw === null) return {}
+    const parsed: unknown = JSON.parse(raw)
+    if (
+      typeof parsed !== 'object' ||
+      parsed === null ||
+      Array.isArray(parsed)
+    ) {
+      return {}
+    }
+    return parsed as Record<string, unknown>
+  } catch (error) {
+    console.warn(`[storage] failed to read ${STORAGE_KEY}:`, error)
+    return {}
+  }
+}
+
+function readField<T>(
+  field: string,
   validate: (value: unknown) => T | null
 ): T | null {
-  const storage = getStorage()
-  if (storage === null) return null
   try {
-    const raw = storage.getItem(key)
-    if (raw === null) return null
-    const parsed: unknown = JSON.parse(raw)
-    return validate(parsed)
-  } catch (error) {
-    console.warn(`[storage] failed to read ${key}:`, error)
+    return validate(readRoot()[field])
+  } catch {
     return null
   }
 }
 
-function writeJson(key: string, value: unknown): void {
+/** read-modify-write。他のフィールドは消さない。 */
+function writeField(field: string, value: unknown): void {
   const storage = getStorage()
   if (storage === null) return
   try {
-    storage.setItem(key, JSON.stringify(value))
+    storage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ ...readRoot(), [field]: value })
+    )
   } catch (error) {
-    console.warn(`[storage] failed to write ${key}:`, error)
+    console.warn(`[storage] failed to write ${STORAGE_KEY}:`, error)
   }
+}
+
+function validatePlayerName(value: unknown): string | null {
+  return typeof value === 'string' && value.length > 0 ? value : null
 }
 
 function validateProgress(value: unknown): TacojimanProgress | null {
@@ -130,7 +158,9 @@ function validateProgress(value: unknown): TacojimanProgress | null {
   if (typeof v.totalPlays !== 'number') return null
   return {
     level: clampProgressLevel(v.level),
-    totalPlays: Math.max(0, Math.floor(v.totalPlays)),
+    totalPlays: Number.isFinite(v.totalPlays)
+      ? Math.max(0, Math.floor(v.totalPlays))
+      : 0,
   }
 }
 
@@ -148,7 +178,7 @@ function validateHighScore(value: unknown): TacojimanHighScore | null {
 }
 
 export function loadProgress(): TacojimanProgress {
-  const loaded = readJson(STORAGE_KEYS.progress, validateProgress)
+  const loaded = readField(FIELDS.progress, validateProgress)
   return loaded ?? { ...DEFAULT_PROGRESS }
 }
 
@@ -157,7 +187,7 @@ export function saveProgress(progress: TacojimanProgress): void {
     level: clampProgressLevel(progress.level),
     totalPlays: Math.max(0, Math.floor(progress.totalPlays)),
   }
-  writeJson(STORAGE_KEYS.progress, normalized)
+  writeField(FIELDS.progress, normalized)
 }
 
 /**
@@ -175,7 +205,7 @@ export function incrementProgress(): TacojimanProgress {
 }
 
 export function loadHighScore(): TacojimanHighScore | null {
-  return readJson(STORAGE_KEYS.highScore, validateHighScore)
+  return readField(FIELDS.highScore, validateHighScore)
 }
 
 /**
@@ -204,7 +234,7 @@ export function saveHighScoreIfNew(
     achievedAt: new Date().toISOString(),
     playerName,
   }
-  writeJson(STORAGE_KEYS.highScore, next)
+  writeField(FIELDS.highScore, next)
   return { updated: true, current: next }
 }
 
@@ -227,26 +257,13 @@ const PLAYER_NAME_CITIES = [
  * `rand` は 0〜1 の乱数源を差し替えるためのテスト用パラメータ。
  */
 export function generatePlayerName(rand: () => number = Math.random): string {
-  const storage = getStorage()
-  if (storage !== null) {
-    try {
-      const stored = storage.getItem(STORAGE_KEYS.playerName)
-      if (stored !== null && stored.length > 0) return stored
-    } catch {
-      // ignore and fall through
-    }
-  }
+  const stored = readField(FIELDS.playerName, validatePlayerName)
+  if (stored !== null) return stored
   const city =
     PLAYER_NAME_CITIES[Math.floor(rand() * PLAYER_NAME_CITIES.length)]
   const number = Math.floor(rand() * 9999) + 1
   const name = `${city}${number.toString().padStart(4, '0')}`
-  if (storage !== null) {
-    try {
-      storage.setItem(STORAGE_KEYS.playerName, name)
-    } catch {
-      // ignore
-    }
-  }
+  writeField(FIELDS.playerName, name)
   return name
 }
 
@@ -258,9 +275,7 @@ export function __clearTacojimanStorage(): void {
   const storage = getStorage()
   if (storage === null) return
   try {
-    storage.removeItem(STORAGE_KEYS.progress)
-    storage.removeItem(STORAGE_KEYS.highScore)
-    storage.removeItem(STORAGE_KEYS.playerName)
+    storage.removeItem(STORAGE_KEY)
   } catch {
     // ignore
   }

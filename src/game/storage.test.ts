@@ -183,12 +183,99 @@ describe('storage I/O', () => {
   })
 
   it('loadProgress tolerates corrupt JSON', () => {
-    localStorage.setItem('tacojiman_progress', '{not json')
+    localStorage.setItem('tacojiman', '{not json')
+    expect(loadProgress()).toEqual({ level: 0, totalPlays: 0 })
+    expect(loadHighScore()).toBeNull()
+  })
+
+  it('treats non-object roots as empty', () => {
+    for (const raw of ['[1,2]', 'null', '"x"', '5']) {
+      localStorage.setItem('tacojiman', raw)
+      expect(loadProgress()).toEqual({ level: 0, totalPlays: 0 })
+    }
+  })
+
+  it('recovers from corrupt JSON on the next write', () => {
+    localStorage.setItem('tacojiman', '{not json')
+    saveProgress({ level: 2, totalPlays: 3 })
+    expect(loadProgress()).toEqual({ level: 2, totalPlays: 3 })
+  })
+
+  it('uses a single key and keeps fields independent', () => {
+    saveProgress({ level: 4, totalPlays: 9 })
+    expect(localStorage.length).toBe(1)
+    expect(localStorage.key(0)).toBe('tacojiman')
+    expect(loadHighScore()).toBeNull()
+    saveHighScoreIfNew(700, 'A0001')
+    generatePlayerName(() => 0)
+    expect(loadProgress()).toEqual({ level: 4, totalPlays: 9 })
+    saveProgress({ level: 5, totalPlays: 10 })
+    expect(loadHighScore()?.score).toBe(700)
+    expect(generatePlayerName(() => 0.9)).toBe('東京0001')
+    const root = JSON.parse(localStorage.getItem('tacojiman') as string)
+    expect(Object.keys(root).sort()).toEqual([
+      'highScore',
+      'playerName',
+      'progress',
+    ])
+    expect(localStorage.length).toBe(1)
+  })
+
+  it('ignores invalid field values and keeps unknown fields', () => {
+    localStorage.setItem(
+      'tacojiman',
+      JSON.stringify({
+        extra: 1,
+        progress: { level: 'x', totalPlays: 1 },
+        highScore: { score: 5, achievedAt: 'a', playerName: 'p' },
+        playerName: 123,
+      })
+    )
+    expect(loadProgress()).toEqual({ level: 0, totalPlays: 0 })
+    expect(loadHighScore()?.score).toBe(5)
+    expect(generatePlayerName(() => 0)).toBe('東京0001')
+    saveProgress({ level: 1, totalPlays: 1 })
+    const root = JSON.parse(localStorage.getItem('tacojiman') as string)
+    expect(root.extra).toBe(1)
+  })
+
+  it('does not read the legacy keys', () => {
+    localStorage.setItem(
+      'tacojiman_progress',
+      JSON.stringify({ level: 5, totalPlays: 5 })
+    )
     expect(loadProgress()).toEqual({ level: 0, totalPlays: 0 })
   })
 
+  it('does not throw when storage throws', () => {
+    const throwing = {
+      getItem: () => {
+        throw new Error('denied')
+      },
+      setItem: () => {
+        throw new Error('quota')
+      },
+      removeItem: () => {
+        throw new Error('denied')
+      },
+    }
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: throwing,
+    })
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    expect(loadProgress()).toEqual({ level: 0, totalPlays: 0 })
+    expect(() => saveProgress({ level: 1, totalPlays: 1 })).not.toThrow()
+    expect(typeof generatePlayerName()).toBe('string')
+    expect(() => __clearTacojimanStorage()).not.toThrow()
+    warn.mockRestore()
+  })
+
   it('loadHighScore rejects payload missing required fields', () => {
-    localStorage.setItem('tacojiman_high_score', JSON.stringify({ score: 100 }))
+    localStorage.setItem(
+      'tacojiman',
+      JSON.stringify({ highScore: { score: 100 } })
+    )
     expect(loadHighScore()).toBeNull()
   })
 })

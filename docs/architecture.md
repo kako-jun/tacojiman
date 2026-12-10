@@ -89,10 +89,13 @@ All four are advanced once per frame in `GameScene.tickBombEntities`.
 
 ## Storage Layer (#39)
 
-`src/game/storage.ts` persists three keys on `localStorage`: `tacojiman_progress`
-(progress level 0–10 and total plays), `tacojiman_high_score`, and
-`tacojiman_player_name`. JSON parse failures are demoted to `console.warn` and
-the default value is returned. Missing `localStorage` (SSR / non-jsdom test
+`src/game/storage.ts` persists everything under a single `localStorage` key,
+`tacojiman`, whose value is one JSON object: `progress` (`{level 0–10,
+totalPlays}`), `highScore` (`{score, achievedAt, playerName}`) and `playerName`
+(string). Writes are read-modify-write so other fields are preserved. Corrupt
+JSON, a non-object root or an invalid field is treated as unset (parse failures
+are demoted to `console.warn`) and the default value is returned. Legacy
+per-item keys are not read. Missing `localStorage` (SSR / non-jsdom test
 env) is treated as read-default / write-noop. `computeProgressBackground`
 linearly interpolates the title scene background from night to dawn based on
 the progress level.
