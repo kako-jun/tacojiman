@@ -183,12 +183,12 @@ describe('storage I/O', () => {
   })
 
   it('loadProgress tolerates corrupt JSON', () => {
-    localStorage.setItem('tacojiman_progress', '{not json')
+    localStorage.setItem('tacojiman:progress', '{not json')
     expect(loadProgress()).toEqual({ level: 0, totalPlays: 0 })
   })
 
   it('loadHighScore rejects payload missing required fields', () => {
-    localStorage.setItem('tacojiman_high_score', JSON.stringify({ score: 100 }))
+    localStorage.setItem('tacojiman:high_score', JSON.stringify({ score: 100 }))
     expect(loadHighScore()).toBeNull()
   })
 })
