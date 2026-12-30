@@ -12,6 +12,7 @@ export type PanelType =
   | 'water'
   | 'river'
   | 'rice_field'
+  | 'field'
   | 'path'
   | 'rail'
   | 'player_house'

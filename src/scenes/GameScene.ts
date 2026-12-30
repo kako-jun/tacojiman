@@ -1463,6 +1463,15 @@ export class GameScene extends Container {
     const dy = dir === 'south' ? 1 : dir === 'north' ? -1 : 0
     const nextPanelX = panelX + dx
     const nextPanelY = panelY + dy
+    // #65: connections は敵経路用に陸ネットワーク（path/rail/station/家）へ
+    // 統合されたが、プレイヤーの歩行範囲は従来どおり path と家のみに保つ
+    const targetPanel = state.map[nextPanelX]?.[nextPanelY]
+    if (
+      !targetPanel ||
+      (targetPanel.type !== 'path' && targetPanel.type !== 'player_house')
+    ) {
+      return
+    }
 
     const targetPixel = this.panelToPixel(nextPanelX, nextPanelY)
 

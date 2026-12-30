@@ -1,24 +1,48 @@
 import { describe, expect, it } from 'vitest'
 import type { MapPanel } from '../types/GameState'
 import { createInitialGameState } from '../types/GameState'
-import { findPath, generateMap } from './map'
+import {
+  createSeededRandom,
+  findPath,
+  findPathEdgePosition,
+  findWaterGoalPanel,
+  findWaterPath,
+  generateMap,
+} from './map'
 
 describe('generateMap', () => {
   it('places the player house at the center', () => {
-    const map = generateMap(19, 25)
+    const map = generateMap(19, 25, createSeededRandom(42))
 
     expect(map[9][12].type).toBe('player_house')
   })
 
-  it('creates connected path and rail networks', () => {
-    const map = generateMap(19, 25)
+  it('同じシードからは同じマップが生成される（決定的）', () => {
+    const a = generateMap(43, 43, createSeededRandom(7))
+    const b = generateMap(43, 43, createSeededRandom(7))
 
-    expect(map[9][10].connections.south).toBe(true)
-    expect(map[9][14].connections.north).toBe(true)
-    expect(map[4][8].type).toBe('station')
-    expect(map[5][8].connections.west).toBe(true)
+    expect(serializeMap(a)).toBe(serializeMap(b))
+  })
+
+  it('シードが異なればマップも異なる', () => {
+    const layouts = [1, 2, 3].map((seed) =>
+      serializeMap(generateMap(43, 43, createSeededRandom(seed)))
+    )
+
+    expect(new Set(layouts).size).toBe(layouts.length)
+  })
+
+  it('完了条件を満たせない極小マップでは無効なマップを返さず例外になる', () => {
+    expect(() => generateMap(3, 3, createSeededRandom(1))).toThrow(
+      /generateMap/
+    )
+    expect(generateMap(0, 0, createSeededRandom(1))).toEqual([])
   })
 })
+
+function serializeMap(map: MapPanel[][]): string {
+  return map.map((col) => col.map((panel) => panel.type).join(',')).join('|')
+}
 
 // helpers
 function p(
@@ -240,149 +264,254 @@ describe('findPath — 事故パターン', () => {
 })
 
 describe('generateMap — connections 構造検証（drawMap の描画前提）', () => {
-  // generateMap(19, 25): centerX=9, centerY=12
-  // player_house: map[9][12]
-  // station:      map[4][8]  (centerX-5=4, centerY-4=8)
-  // rail:         map[1..6][8] (centerX-8=1 〜 centerX-3=6, y=8)
-  // path col:     x=9 (centerX), y=12 (centerY), x=6 (centerX-3)
+  const seeded = () => generateMap(43, 43, createSeededRandom(42))
+  const center = { x: 21, y: 21 }
 
-  it('path パネルが隣接 path への connections を持つこと（north/south）', () => {
-    const map = generateMap(19, 25)
+  it('player_house が四方の隣接 path と接続していること', () => {
+    const map = seeded()
+    const panel = map[center.x][center.y]
 
-    // x=9 (centerX) は縦 path。y=5 の上下は同じ path 列
-    const panel = map[9][5]
-    expect(panel.type).toBe('path')
-    // y=4 も path（centerX 列）、y=6 も path
-    expect(map[9][4].type).toBe('path')
-    expect(map[9][6].type).toBe('path')
-    expect(panel.connections.north).toBe(true)
-    expect(panel.connections.south).toBe(true)
+    expect(panel.type).toBe('player_house')
+    expect(map[center.x][center.y - 1].type).toBe('path')
+    expect(map[center.x][center.y + 1].type).toBe('path')
+    expect(map[center.x - 1][center.y].type).toBe('path')
+    expect(map[center.x + 1][center.y].type).toBe('path')
+    expect(panel.connections).toEqual({
+      north: true,
+      south: true,
+      east: true,
+      west: true,
+    })
   })
 
-  it('path パネルが隣接 path への connections を持つこと（east/west）', () => {
-    const map = generateMap(19, 25)
-
-    // y=12 (centerY) は横 path 行。x=7, x=8, x=9 は連続 path
-    const panel = map[8][12]
-    expect(panel.type).toBe('path')
-    expect(map[7][12].type).toBe('path')
-    expect(map[9][12].type).toBe('player_house') // 隣は player_house（PATH_NETWORK）
-    expect(panel.connections.west).toBe(true)
-    expect(panel.connections.east).toBe(true) // player_house も PATH_NETWORK
-  })
-
-  it('rail パネルが隣接 rail への connections を持つこと（east/west）', () => {
-    const map = generateMap(19, 25)
-
-    // rail: x=1..6, y=8。中間の x=3 は両隣が rail
-    const panel = map[3][8]
-    expect(panel.type).toBe('rail')
-    expect(map[2][8].type).toBe('rail')
-    expect(map[4][8].type).toBe('station')
-    expect(panel.connections.west).toBe(true)
-    expect(panel.connections.east).toBe(true) // station も rail ネットワーク
-  })
-
-  it('rail パネルが path と接続しないこと（異ネットワーク）', () => {
-    const map = generateMap(19, 25)
-
-    // rail の x=6, y=8 の south: y=9 は path（centerX-3=6 列）
-    const panel = map[6][8]
-    expect(panel.type).toBe('rail')
-    expect(map[6][9].type).toBe('path')
-    expect(panel.connections.south).toBe(false)
+  it('rail パネルが隣接 rail への connections を持つこと', () => {
+    const map = seeded()
+    let found = false
+    forEachPanel(map, (panel) => {
+      if (panel.type !== 'rail') return
+      for (const dir of DIR_NAMES) {
+        const neighbor = neighborOf(map, panel, dir)
+        if (neighbor?.type === 'rail' && panel.connections[dir]) {
+          found = true
+        }
+      }
+    })
+    expect(found).toBe(true)
   })
 
   it('station パネルが隣接 rail への connections を持つこと', () => {
-    const map = generateMap(19, 25)
+    const map = seeded()
+    const station = allPanels(map).find((p) => p.type === 'station')
 
-    // station: map[4][8]。x=3,y=8 は rail、x=5,y=8 は rail
-    const panel = map[4][8]
-    expect(panel.type).toBe('station')
-    expect(map[3][8].type).toBe('rail')
-    expect(map[5][8].type).toBe('rail')
-    expect(panel.connections.west).toBe(true)
-    expect(panel.connections.east).toBe(true)
+    expect(station).toBeDefined()
+    const railDirs = DIR_NAMES.filter(
+      (dir) => neighborOf(map, station!, dir)?.type === 'rail'
+    )
+    expect(railDirs.length).toBeGreaterThan(0)
+    for (const dir of railDirs) {
+      expect(station!.connections[dir]).toBe(true)
+    }
   })
 
-  it('station パネルが path と接続しないこと（異ネットワーク）', () => {
-    const map = generateMap(19, 25)
-
-    const panel = map[4][8]
-    expect(panel.type).toBe('station')
-    // north: map[4][7] は rice_field、south: map[4][9] も rice_field
-    expect(isNonConnectable(map[4][7].type)).toBe(true)
-    expect(panel.connections.north).toBe(false)
-    expect(panel.connections.south).toBe(false)
+  it('water / river パネルが水ネットワークの connections を持つこと', () => {
+    const map = seeded()
+    for (const type of ['water', 'river'] as const) {
+      const panels = allPanels(map).filter((p) => p.type === type)
+      expect(panels.length).toBeGreaterThan(0)
+      const connected = panels.some((panel) =>
+        DIR_NAMES.some((dir) => {
+          const neighbor = neighborOf(map, panel, dir)
+          return (
+            panel.connections[dir] &&
+            (neighbor?.type === 'water' || neighbor?.type === 'river')
+          )
+        })
+      )
+      expect(connected).toBe(true)
+    }
   })
 
-  it('player_house が隣接 path からの接続を持つこと（#6 修正確認）', () => {
-    const map = generateMap(19, 25)
-
-    // player_house: map[9][12]
-    // north: map[9][11] は path（centerX 列）
-    const panel = map[9][12]
-    expect(panel.type).toBe('player_house')
-    expect(map[9][11].type).toBe('path')
-    expect(panel.connections.north).toBe(true)
+  it('other_house / rice_field / field パネルが connections を持たないこと', () => {
+    // field はシードによって出現しない場合があるため複数シードを走査する
+    const seen = new Set<string>()
+    for (const seed of [42, 1, 2, 3, 4, 5]) {
+      const map = generateMap(43, 43, createSeededRandom(seed))
+      forEachPanel(map, (panel) => {
+        if (
+          panel.type === 'other_house' ||
+          panel.type === 'rice_field' ||
+          panel.type === 'field'
+        ) {
+          seen.add(panel.type)
+          expect(panel.connections).toEqual({
+            north: false,
+            south: false,
+            east: false,
+            west: false,
+          })
+        }
+      })
+    }
+    expect(seen).toEqual(new Set(['other_house', 'rice_field', 'field']))
   })
+})
 
-  it('player_house の connections は南方向の隣接 path と接続していること', () => {
-    const map = generateMap(19, 25)
+const DIR_NAMES = ['north', 'south', 'east', 'west'] as const
+type DirName = (typeof DIR_NAMES)[number]
+const DIR_DELTA: Record<DirName, { x: number; y: number }> = {
+  north: { x: 0, y: -1 },
+  south: { x: 0, y: 1 },
+  east: { x: 1, y: 0 },
+  west: { x: -1, y: 0 },
+}
 
-    // player_house: map[9][12]。south: map[9][13] は path（centerY 行）
-    const panel = map[9][12]
-    expect(map[9][13].type).toBe('path')
-    expect(panel.connections.south).toBe(true)
-  })
+function allPanels(map: MapPanel[][]): MapPanel[] {
+  return map.flat()
+}
 
-  it('other_house が connections を一切持たないこと（non-connectable）', () => {
-    const map = generateMap(19, 25)
+function forEachPanel(map: MapPanel[][], fn: (panel: MapPanel) => void): void {
+  for (const panel of allPanels(map)) fn(panel)
+}
 
-    // other_house: map[2][17] (x=2, centerY+5=17)
-    const panel = map[2][17]
-    expect(panel.type).toBe('other_house')
-    expect(panel.connections.north).toBe(false)
-    expect(panel.connections.south).toBe(false)
-    expect(panel.connections.east).toBe(false)
-    expect(panel.connections.west).toBe(false)
-  })
+function neighborOf(
+  map: MapPanel[][],
+  panel: MapPanel,
+  dir: DirName
+): MapPanel | undefined {
+  const delta = DIR_DELTA[dir]
+  return map[panel.x + delta.x]?.[panel.y + delta.y]
+}
 
-  it('water パネルが connections を持たないこと', () => {
-    const map = generateMap(19, 25)
+/** connections を辿って start から到達できるセル集合（findPath と同じ接続意味論） */
+function reachableViaConnections(
+  map: MapPanel[][],
+  start: { x: number; y: number }
+): Set<string> {
+  const seen = new Set<string>([`${start.x},${start.y}`])
+  const queue = [{ ...start }]
+  while (queue.length > 0) {
+    const current = queue.shift()!
+    const panel = map[current.x][current.y]
+    for (const dir of DIR_NAMES) {
+      if (!panel.connections[dir]) continue
+      const delta = DIR_DELTA[dir]
+      const nx = current.x + delta.x
+      const ny = current.y + delta.y
+      const key = `${nx},${ny}`
+      if (!map[nx]?.[ny] || seen.has(key)) continue
+      seen.add(key)
+      queue.push({ x: nx, y: ny })
+    }
+  }
+  return seen
+}
 
-    // water: x > cols-5 (x >= 15), y < rows-8 (y <= 16)。map[15][5] は water
-    const panel = map[15][5]
-    expect(panel.type).toBe('water')
-    expect(panel.connections.north).toBe(false)
-    expect(panel.connections.south).toBe(false)
-    expect(panel.connections.east).toBe(false)
-    expect(panel.connections.west).toBe(false)
-  })
+describe('generateMap — ランダム生成の完了条件（#65）', () => {
+  const cases: Array<{ cols: number; rows: number; seeds: number[] }> = [
+    { cols: 43, rows: 43, seeds: [1, 2, 3, 4, 5, 6, 7, 8] },
+    { cols: 19, rows: 25, seeds: [11, 12, 13] },
+  ]
 
-  it('river パネルが connections を持たないこと', () => {
-    const map = generateMap(19, 25)
+  for (const { cols, rows, seeds } of cases) {
+    describe(`${cols}x${rows}`, () => {
+      const center = {
+        x: Math.floor(cols / 2),
+        y: Math.floor(rows / 2),
+      }
+      for (const seed of seeds) {
+        it(`seed=${seed}: 端の全 path・駅・水域の到達可能性が保証される`, () => {
+          const map = generateMap(cols, rows, createSeededRandom(seed))
 
-    // river: x=cols-6=13, y < centerY+2=14。map[13][5] は river
-    const panel = map[13][5]
-    expect(panel.type).toBe('river')
-    expect(panel.connections.north).toBe(false)
-    expect(panel.connections.south).toBe(false)
-    expect(panel.connections.east).toBe(false)
-    expect(panel.connections.west).toBe(false)
-  })
+          expect(map[center.x][center.y].type).toBe('player_house')
 
-  it('rice_field パネルが connections を持たないこと', () => {
-    const map = generateMap(19, 25)
+          // 陸: 家から connections で到達できる集合に、端の全 path と station が入る
+          const land = reachableViaConnections(map, center)
+          const edgePaths = allPanels(map).filter(
+            (p) =>
+              p.type === 'path' &&
+              (p.x === 0 || p.y === 0 || p.x === cols - 1 || p.y === rows - 1)
+          )
+          expect(edgePaths.length).toBeGreaterThan(0)
+          // 端 path は 3 辺以上に存在する（複数辺からの入口）
+          const edgeSides = new Set(
+            edgePaths.flatMap((p) => [
+              ...(p.x === 0 ? ['west'] : []),
+              ...(p.x === cols - 1 ? ['east'] : []),
+              ...(p.y === 0 ? ['north'] : []),
+              ...(p.y === rows - 1 ? ['south'] : []),
+            ])
+          )
+          expect(edgeSides.size).toBeGreaterThanOrEqual(3)
+          // 全 rail が家の陸ネットワークに含まれる（川で分断された区間の孤立なし）
+          for (const rail of allPanels(map).filter((p) => p.type === 'rail')) {
+            expect(land.has(`${rail.x},${rail.y}`)).toBe(true)
+          }
+          // 畑が必ず存在する
+          expect(allPanels(map).some((p) => p.type === 'field')).toBe(true)
+          for (const edge of edgePaths) {
+            expect(land.has(`${edge.x},${edge.y}`)).toBe(true)
+            // findPath でも実際に家まで経路が返る
+            expect(
+              findPath(map, { x: edge.x, y: edge.y }, center).length
+            ).toBeGreaterThan(0)
+          }
 
-    // rice_field: 上記以外の多くのセル。map[1][1] は rice_field
-    const panel = map[1][1]
-    expect(panel.type).toBe('rice_field')
-    expect(panel.connections.north).toBe(false)
-    expect(panel.connections.south).toBe(false)
-    expect(panel.connections.east).toBe(false)
-    expect(panel.connections.west).toBe(false)
-  })
+          // 駅: ちょうど 1 つ、鉄道とつながり、家まで findPath が返る
+          const stations = allPanels(map).filter((p) => p.type === 'station')
+          expect(stations).toHaveLength(1)
+          expect(land.has(`${stations[0].x},${stations[0].y}`)).toBe(true)
+          expect(
+            findPath(map, { x: stations[0].x, y: stations[0].y }, center).length
+          ).toBeGreaterThan(0)
+          expect(allPanels(map).some((p) => p.type === 'rail')).toBe(true)
+
+          // 水: water/river 全体が 1 つのネットワーク（川とつながっている）
+          const waters = allPanels(map).filter(
+            (p) => p.type === 'water' || p.type === 'river'
+          )
+          expect(waters.some((p) => p.type === 'river')).toBe(true)
+          expect(waters.some((p) => p.type === 'water')).toBe(true)
+          const waterNet = reachableViaConnections(map, waters[0])
+          expect(waterNet.size).toBe(waters.length)
+        })
+
+        it(`seed=${seed}: スポーン前提（地上・水・地下）が成立する`, () => {
+          const map = generateMap(cols, rows, createSeededRandom(seed))
+
+          // 地上: 端 path のスポーン候補が取れる
+          expect(findPathEdgePosition(map, center)).not.toBeNull()
+
+          // 水: 水ゴールが存在し、最遠の水域からそこへ水路がつながる
+          const waterGoal = findWaterGoalPanel(map, center)
+          expect(waterGoal).not.toBeNull()
+          const waters = allPanels(map).filter(
+            (p) => p.type === 'water' || p.type === 'river'
+          )
+          const farthest = waters.reduce((a, b) =>
+            Math.abs(a.x - center.x) + Math.abs(a.y - center.y) >=
+            Math.abs(b.x - center.x) + Math.abs(b.y - center.y)
+              ? a
+              : b
+          )
+          if (!(farthest.x === waterGoal!.x && farthest.y === waterGoal!.y)) {
+            expect(
+              findWaterPath(map, { x: farthest.x, y: farthest.y }, waterGoal!)
+                .length
+            ).toBeGreaterThan(0)
+          }
+
+          // 地下: 家からマンハッタン 3 以内に rice_field が残っている
+          expect(
+            allPanels(map).some(
+              (p) =>
+                p.type === 'rice_field' &&
+                Math.abs(p.x - center.x) + Math.abs(p.y - center.y) <= 3
+            )
+          ).toBe(true)
+        })
+      }
+    })
+  }
 })
 
 describe('PlayerState 初期化', () => {
@@ -440,11 +569,6 @@ describe('PlayerState 初期化', () => {
   })
 })
 
-// テスト内で使うローカルヘルパー
-function isNonConnectable(type: string): boolean {
-  return !['path', 'rail', 'station', 'player_house'].includes(type)
-}
-
 describe('EnemyState.route 初期化', () => {
   it('createInitialGameState の各敵に route: [] が存在すること', () => {
     const state = createInitialGameState()
@@ -457,32 +581,26 @@ describe('EnemyState.route 初期化', () => {
 })
 
 describe('実際のマップでの統合確認', () => {
-  it('generateMap(19, 25) でマップ端の path パネルから別の path パネルまで findPath が非空の経路を返すこと', () => {
-    const map = generateMap(19, 25)
+  it('generateMap(19, 25) でマップ端の path パネルから家まで findPath が非空の経路を返すこと', () => {
+    const map = generateMap(19, 25, createSeededRandom(11))
+    const center = { x: 9, y: 12 }
+    const edge = findPathEdgePosition(map, center)
 
-    // マップ端の walkable パネルを start にする（x=0, y=12 は edge path）
-    const start = { x: 0, y: 12 }
-    // マップ反対側の path パネルを goal にする（x=8, y=12 は端側の path）
-    const goal = { x: 6, y: 12 }
-
-    const result = findPath(map, start, goal)
+    expect(edge).not.toBeNull()
+    const result = findPath(map, edge!, center)
     expect(result.length).toBeGreaterThan(0)
-    expect(result[result.length - 1]).toEqual(goal)
+    expect(result[result.length - 1]).toEqual(center)
   })
 
   it('generateMap で生成した実マップの path から player_house まで経路が見つかる', () => {
-    const map = generateMap(19, 25)
+    const map = generateMap(19, 25, createSeededRandom(12))
 
-    // player_house は map[9][12]
-    // path パネルから player_house まで経路が見つかることを確認
-    const start = { x: 9, y: 5 } // x=9（centerX）は path
-    const goal = { x: 9, y: 12 } // player_house
-
+    const goal = { x: 9, y: 12 }
     expect(map[goal.x][goal.y].type).toBe('player_house')
     expect(map[goal.x][goal.y].connections.north).toBe(true)
 
-    const result = findPath(map, start, goal)
-    expect(result.length).toBeGreaterThan(0)
-    expect(result[result.length - 1]).toEqual(goal)
+    // 家の隣接 path（北）から家まで 1 ステップで到達できる
+    const result = findPath(map, { x: 9, y: 11 }, goal)
+    expect(result).toEqual([goal])
   })
 })
