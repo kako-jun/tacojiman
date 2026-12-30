@@ -180,27 +180,60 @@ The chosen geometry:
 `(21, 21)` is the `player_house` tile and, in `mapLayer` local coords, sits
 exactly at `(0, 0)` because `drawMap` subtracts `width/2, height/2`.
 
-### Playable area layout (#57)
+### Random map generation (#65)
 
-`getPanelType` was rewritten so that `path` / `rail` / `station` /
-`player_house` **and** `other_house` / `water` / `river` are all expressed
-relative to `centerX` / `centerY` rather than to the absolute `cols` /
-`rows` borders. With this change, calling `generateMap(19, 25)` produces
-exactly the same playable layout as before (so existing direct-call tests
-still pass), and calling `generateMap(43, 43)` produces the same layout
-re-centered inside the larger array with a ring of `rice_field` around it.
-That outer ring is partially drawn (the parts inside the circle) and
-partially hidden (the parts beyond `MAP_RADIUS_PX`).
+`generateMap(cols, rows, rand = Math.random)` no longer returns a fixed
+layout: it procedurally generates a new Noto-peninsula-style map per call
+(the earlier fixed layout from #57 is gone). `rand` follows the codebase's
+existing injectable-random pattern; `createSeededRandom(seed)` (mulberry32)
+makes generation reproducible in tests.
+
+Generation order (per attempt, in `tryGenerateGrid`):
+
+1. **Sea / river** — a `water` strip (2–3 tiles thick) along one random
+   edge, with a single `river` running inland from it, stopping short of
+   the house surroundings (Manhattan distance > 4 from the center).
+2. **Rail / station** — one straight `rail` line offset from the house
+   row/column; a single `station` replaces one rail tile that has a rail
+   neighbour. Rail never overwrites water/river, so it may be split by the
+   river — step 3 reconnects it.
+3. **Paths** — the four house neighbours are always `path`. A randomized
+   BFS route (water/river are impassable, neighbour order shuffled by
+   `rand`) is carved from the station to the house, guaranteeing the rail
+   network joins the path network, then one route per remaining edge from
+   an edge entry tile to the house, plus two short branches grown from
+   existing path.
+4. **Scatter** — up to 3 `other_house` tiles and 3 small `field` clusters
+   are placed on remaining `rice_field` away from the house.
+
+`field` （畑） was added to `PanelType` for this issue, with only a drawing
+colour (`PANEL_COLORS.field`). Air-enemy landing behaviour was deliberately
+**not** changed: the existing circular-edge air spawn (#57) stays as is, so
+the type addition does not widen into spawn rules.
+
+Connections are network-based: `path` / `rail` / `station` /
+`player_house` form one land network (so ground enemies can ride the
+railway, per spec), and `water` / `river` form one water network. Other
+types have no connections.
+
+Before returning, `validateGrid` checks the completion invariants —
+every edge `path` and the `station` are in the house's land component,
+and all `water` / `river` tiles form a single water component — and
+regenerates with the advanced random stream (up to 100 attempts) if any
+check fails. Tests in `map.test.ts` assert the same invariants, plus
+seed determinism/diversity and the ground/water/underground spawn
+preconditions, across multiple seeds and both 43×43 and 19×25 sizes.
 
 ### Enemy spawn / path implications (#57)
 
-- **ground** — `findPathEdgePosition` only considers `path` tiles. New
-  outer ring is `rice_field`, so spawn candidates stay on the same `path`
-  network as before. Edge spawn for the canonical map is `(0, centerY)`
-  (= `(0, 21)` in 43×43), which is well inside the circle.
+- **ground** — `findPathEdgePosition` only considers `path` tiles.
+  Since #65 the edge spawn tile is whichever edge entry the random
+  generation produced (all edge `path` tiles are guaranteed reachable to
+  the house), not a fixed `(0, centerY)`.
 - **water** — `findWaterGoalPanel` and water-network discovery only walk
-  `water` / `river` tiles. Both types live entirely inside the inner
-  playable area, so the outer ring is irrelevant.
+  `water` / `river` tiles. Since #65 those form a single connected
+  network (edge sea strip + one river), so a far water tile can always
+  route to the water goal panel.
 - **underground** — spawn is constrained to `UNDERGROUND_HOUSE_RADIUS = 3`
   tiles around the player house. That always lies inside the circle, so
   off-screen spawns are not possible from this path.

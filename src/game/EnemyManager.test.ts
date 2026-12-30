@@ -338,23 +338,29 @@ describe('spawnEnemies — ID フォーマット', () => {
 // ─── スポーン位置 ────────────────────────────────────────────────
 
 describe('spawnEnemies — スポーン位置', () => {
-  it('初期 ground スポーンの位置がマップの端の path タイル付近である（centerY 行 y=21, x=0）', () => {
+  it('初期 ground スポーンの位置がマップの端の path タイルである（#65: ランダム生成）', () => {
     const state = createInitialGameState()
     state.phase = 'playing'
     const result = spawnEnemies(state, 1)
     const grounds = result.filter((e) => e.type === 'ground')
     expect(grounds.length).toBeGreaterThanOrEqual(1)
-    // #57: 円形マップ化で createInitialGameState は generateMap(43, 43) を使う。
-    // centerX=21, centerY=21。x=0, y=21 は path（centerY 行）で端からの距離が最小。
+    // #65: マップはランダム生成になったため、スポーン位置は固定座標ではなく
+    // 「マップ端にある path タイルの中心ピクセル」であることを検証する。
     const cols = 43
     const rows = 43
     const offsetX = -(cols * TILE_SIZE) / 2
     const offsetY = -(rows * TILE_SIZE) / 2
-    const expectedX = 0 * TILE_SIZE + TILE_SIZE / 2 + offsetX
-    const expectedY = 21 * TILE_SIZE + TILE_SIZE / 2 + offsetY
     for (const g of grounds) {
-      expect(g.x).toBeCloseTo(expectedX, 0)
-      expect(g.y).toBeCloseTo(expectedY, 0)
+      const panelX = Math.floor((g.x - offsetX) / TILE_SIZE)
+      const panelY = Math.floor((g.y - offsetY) / TILE_SIZE)
+      const panel = state.map[panelX][panelY]
+      expect(panel.type).toBe('path')
+      expect(
+        panelX === 0 || panelY === 0 || panelX === cols - 1 || panelY === rows - 1
+      ).toBe(true)
+      // スポーン位置はそのタイルの中心ピクセルに一致する
+      expect(g.x).toBeCloseTo(panelX * TILE_SIZE + TILE_SIZE / 2 + offsetX, 0)
+      expect(g.y).toBeCloseTo(panelY * TILE_SIZE + TILE_SIZE / 2 + offsetY, 0)
     }
   })
 })
