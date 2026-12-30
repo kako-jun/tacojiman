@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   createRotationConfig,
   ENEMY_SPAWN_WEIGHTS,
+  HIT_SPEED_UP_FACTOR,
   MAX_ENEMIES_CAP,
   SPAWN_INTERVAL_MIN_MS,
 } from './GameRules'
@@ -30,8 +31,11 @@ describe('GameRules 定数 (#43)', () => {
   it('SPAWN_INTERVAL_MIN_MS は 200', () => {
     expect(SPAWN_INTERVAL_MIN_MS).toBe(200)
   })
-  it('MAX_ENEMIES_CAP は 70', () => {
-    expect(MAX_ENEMIES_CAP).toBe(70)
+  it('MAX_ENEMIES_CAP は 50（CLAUDE.md 仕様の同時表示上限）', () => {
+    expect(MAX_ENEMIES_CAP).toBe(50)
+  })
+  it('HIT_SPEED_UP_FACTOR は 1.5（被弾加速の初期値）', () => {
+    expect(HIT_SPEED_UP_FACTOR).toBe(1.5)
   })
 })
 

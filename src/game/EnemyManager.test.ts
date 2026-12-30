@@ -212,10 +212,10 @@ describe('spawnEnemies — 動的最大敵数', () => {
     expect(state.maxEnemies).toBe(45)
   })
 
-  it('maxEnemies は上限 70 を超えない', () => {
+  it('maxEnemies は上限 50 を超えない', () => {
     const state = makeMinimalState({ maxEnemies: 40 })
     spawnEnemies(state, 600_000)
-    expect(state.maxEnemies).toBe(70)
+    expect(state.maxEnemies).toBe(50)
   })
 
   it('現在の敵数が maxEnemies に達しているときは新規スポーンしない', () => {
@@ -803,6 +803,60 @@ describe('checkAttackHit', () => {
     expect(result.damagedEnemyIds).toEqual(['g1'])
     expect(result.defeatedEnemyIds).toEqual([])
     expect(result.earnedScore).toBe(0)
+  })
+
+  it('#66: 被弾して生き残った敵は加速する（仕様「1回刺すと敵が加速する」）', () => {
+    const state = makeStateWith([
+      {
+        id: 'g1',
+        type: 'ground',
+        hp: 2,
+        speed: 0.4,
+        x: 10,
+        y: 0,
+        routeProgress: 0,
+        route: [],
+      },
+    ])
+    checkAttackHit(state, 0, 0, ATTACK_RANGE, ATTACK_DAMAGE, 1)
+    expect(state.enemies[0].hp).toBe(1)
+    expect(state.enemies[0].speed).toBeCloseTo(0.4 * 1.5)
+  })
+
+  it('#66: 水タコも被弾して生き残ると加速する', () => {
+    const state = makeStateWith([
+      {
+        id: 'w1',
+        type: 'water',
+        hp: 2,
+        speed: 0.35,
+        x: 10,
+        y: 0,
+        routeProgress: 0,
+        route: [],
+      },
+    ])
+    checkAttackHit(state, 0, 0, ATTACK_RANGE, ATTACK_DAMAGE, 1)
+    expect(state.enemies[0].speed).toBeCloseTo(0.35 * 1.5)
+  })
+
+  it('#66: タココングは takokongState が null の経路でも加速しない', () => {
+    const state = makeStateWith([
+      {
+        id: 'tk1',
+        type: 'takokong',
+        hp: 42,
+        speed: 0.8,
+        x: 0,
+        y: 0,
+        routeProgress: 0,
+        route: [],
+      },
+    ])
+    expect(state.takokongState).toBeNull()
+    checkAttackHit(state, 0, 0, ATTACK_RANGE, ATTACK_DAMAGE, 1)
+    expect(state.enemies[0].hp).toBe(41)
+    expect(state.enemies[0].speed).toBe(0.8)
   })
 
   it('HP<=0 で敵を除去しスコアを加算', () => {

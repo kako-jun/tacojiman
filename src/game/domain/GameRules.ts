@@ -27,8 +27,17 @@ export const SPAWN_INTERVAL_MIN_MS = 200
 export const MAX_ENEMIES_UPGRADE_INTERVAL_MS = 15_000
 /** 1 段階あたりの最大敵数増加分 */
 export const MAX_ENEMIES_INCREMENT = 5
-/** 最大敵数の上限 */
-export const MAX_ENEMIES_CAP = 70
+/** 最大敵数の上限（CLAUDE.md 仕様「画面同時表示タコ上限50匹」） */
+export const MAX_ENEMIES_CAP = 50
+
+/**
+ * 被弾した敵の加速倍率（CLAUDE.md 仕様「1回刺すと敵が加速する」理不尽要素）。
+ * 適用範囲は通常攻撃（checkAttackHit）でダメージを受けて生き残った通常敵のみ
+ * （ボム等のダメージ経路とタココングは対象外）。生き残るたびに乗算されるが、
+ * 現行の通常敵は HP 2 のため実プレイでは最大1回までしか起こらない。
+ * 仕様に数値はないため初期値として 1.5 を置く（調整はこの定数1か所）。
+ */
+export const HIT_SPEED_UP_FACTOR = 1.5
 
 /** 初期 3 体の地上タコのスポーン間隔（ms） */
 export const INITIAL_GROUND_SPAWN_INTERVAL_MS = 200
