@@ -98,8 +98,8 @@ describe('ENEMY_SPECS', () => {
     expect(ENEMY_SPECS.ground.baseHp).toBe(2)
   })
 
-  it('air は hp=1（他と違い1発で倒れる）', () => {
-    expect(ENEMY_SPECS.air.baseHp).toBe(1)
+  it('air は hp=2（仕様どおり他の通常敵と同じ。#66 kako 判断で HP1 の意図的固定を解消）', () => {
+    expect(ENEMY_SPECS.air.baseHp).toBe(2)
   })
 
   it('takokong は hp=42', () => {
@@ -838,6 +838,50 @@ describe('checkAttackHit', () => {
     ])
     checkAttackHit(state, 0, 0, ATTACK_RANGE, ATTACK_DAMAGE, 1)
     expect(state.enemies[0].speed).toBeCloseTo(0.35 * 1.5)
+  })
+
+  it('#66: 空タコは HP2 のため1発では倒れず、HP1 になって加速する（仕様どおり）', () => {
+    const state = makeStateWith([
+      {
+        id: 'a1',
+        type: 'air',
+        hp: ENEMY_SPECS.air.baseHp,
+        speed: 0.6,
+        x: 10,
+        y: 0,
+        routeProgress: 0,
+        route: [],
+      },
+    ])
+    const result = checkAttackHit(state, 0, 0, ATTACK_RANGE, ATTACK_DAMAGE, 1)
+    // 倒れず HP1 で残る（描画は現在 HP で決まるため、この状態でピンク＋小サイズになる）
+    expect(state.enemies).toHaveLength(1)
+    expect(state.enemies[0].hp).toBe(1)
+    expect(result.damagedEnemyIds).toEqual(['a1'])
+    expect(result.defeatedEnemyIds).toEqual([])
+    expect(result.earnedScore).toBe(0)
+    // 生き残った通常敵として被弾加速の対象になる
+    expect(state.enemies[0].speed).toBeCloseTo(0.6 * 1.5)
+  })
+
+  it('#66: 空タコは2発目で倒れてスコアが入る', () => {
+    const state = makeStateWith([
+      {
+        id: 'a1',
+        type: 'air',
+        hp: ENEMY_SPECS.air.baseHp,
+        speed: 0.6,
+        x: 10,
+        y: 0,
+        routeProgress: 0,
+        route: [],
+      },
+    ])
+    checkAttackHit(state, 0, 0, ATTACK_RANGE, ATTACK_DAMAGE, 1)
+    const result = checkAttackHit(state, 0, 0, ATTACK_RANGE, ATTACK_DAMAGE, 1)
+    expect(state.enemies).toHaveLength(0)
+    expect(result.defeatedEnemyIds).toEqual(['a1'])
+    expect(result.earnedScore).toBe(ENEMY_SPECS.air.score)
   })
 
   it('#66: タココングは takokongState が null の経路でも加速しない', () => {
