@@ -15,6 +15,7 @@ import { calculateFinalScore } from './domain/ScoreCalculator'
 import { findPathEdgePosition, findWaterGoalPanel, findWaterPath } from './map'
 import {
   ENEMY_SPAWN_WEIGHTS,
+  HIT_SPEED_UP_FACTOR,
   INITIAL_GROUND_SPAWN_INTERVAL_MS,
   MAX_ENEMIES_CAP,
   MAX_ENEMIES_INCREMENT,
@@ -472,6 +473,10 @@ export function checkAttackHit(
     }
 
     enemy.hp -= damage
+    if (enemy.hp > 0) {
+      // #66: 仕様「1回刺すと敵が加速する」— 生き残った敵は加速する（理不尽要素）
+      enemy.speed *= HIT_SPEED_UP_FACTOR
+    }
     if (enemy.hp <= 0) {
       const score = calculateFinalScore(
         ENEMY_SPECS[enemy.type].score,

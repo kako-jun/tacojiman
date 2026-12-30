@@ -50,7 +50,12 @@ following `GameState` fields (kept on `GameState` so save/restore works):
 - `spawnIntervalMs` / `spawnRateUpgradeAccumMs` — base interval starts at 500 ms,
   decays by 0.8 every 15 s, floored at 200 ms.
 - `maxEnemies` / `maxEnemiesUpgradeAccumMs` — starts at 40, grows by 5 every 15 s,
-  capped at 70. `takokong` is excluded from this cap.
+  capped at 50 (the CLAUDE.md spec limit for simultaneous on-screen enemies).
+  `takokong` is excluded from this cap.
+- Hit acceleration (#66) — a normal enemy that survives a hit from
+  `checkAttackHit` has its `speed` multiplied by `HIT_SPEED_UP_FACTOR`
+  (CLAUDE.md spec: "1回刺すと敵が加速する"). Takokong is exempt; its
+  dedicated boss state manages damage separately.
 - `takokongSpawned` — boss flag, set once `elapsedMs + deltaMS >= 170_000`.
 
 `randomSource` defaults to `Math.random` and is threaded into every per-type
