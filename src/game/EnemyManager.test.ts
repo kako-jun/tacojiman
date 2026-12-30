@@ -356,7 +356,10 @@ describe('spawnEnemies — スポーン位置', () => {
       const panel = state.map[panelX][panelY]
       expect(panel.type).toBe('path')
       expect(
-        panelX === 0 || panelY === 0 || panelX === cols - 1 || panelY === rows - 1
+        panelX === 0 ||
+          panelY === 0 ||
+          panelX === cols - 1 ||
+          panelY === rows - 1
       ).toBe(true)
       // スポーン位置はそのタイルの中心ピクセルに一致する
       expect(g.x).toBeCloseTo(panelX * TILE_SIZE + TILE_SIZE / 2 + offsetX, 0)
@@ -1015,14 +1018,7 @@ describe('checkAttackHit', () => {
         route: [],
       },
     ])
-    const result = checkAttackHit(
-      state,
-      0,
-      0,
-      ATTACK_RANGE,
-      ATTACK_DAMAGE,
-      1.5
-    )
+    const result = checkAttackHit(state, 0, 0, ATTACK_RANGE, ATTACK_DAMAGE, 1.5)
     expect(result.defeatedEnemyIds).toHaveLength(2)
     expect(result.earnedScore).toBe(8) // 4 + 4
   })
