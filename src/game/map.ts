@@ -427,7 +427,16 @@ function validateGrid(grid: Grid, center: { x: number; y: number }): boolean {
   }
   if (waterCount === 0 || riverCount === 0 || firstWater === null) return false
   const waterComponent = componentOf(grid, firstWater, WATER_NETWORK)
-  return waterComponent.size === waterCount + riverCount
+  if (waterComponent.size !== waterCount + riverCount) return false
+
+  // 畑が少なくとも 1 つ存在する
+  let fieldCount = 0
+  for (let x = 0; x < cols; x++) {
+    for (let y = 0; y < rows; y++) {
+      if (grid[x][y] === 'field') fieldCount++
+    }
+  }
+  return fieldCount >= 1
 }
 
 /** 辺（0=東 1=西 2=北 3=南）・深さ（端から何セル内側か）・辺沿い座標からセルを引く */
@@ -632,6 +641,15 @@ function tryGenerateGrid(cols: number, rows: number, rand: () => number): Grid {
     if (grid[x][y] !== 'rice_field' || manhattanToCenter(x, y) <= 2) continue
     grid[x][y] = 'field'
     fieldCount++
+  }
+  // 最終段は決定的スキャンにする（退化した乱数源でも field の出現を保証する）
+  for (let x = 0; x < cols && fieldCount < 4; x++) {
+    for (let y = 0; y < rows && fieldCount < 4; y++) {
+      if (grid[x][y] !== 'rice_field' || manhattanToCenter(x, y) <= 2)
+        continue
+      grid[x][y] = 'field'
+      fieldCount++
+    }
   }
 
   return grid
