@@ -33,7 +33,7 @@ The PixiJS port now covers the full gameplay loop:
 - Serializable initial state generation and `initWithState` entry point.
 - Map / enemy / clock / score / minimap / HP / bomb selection rendering.
 - Pointer input (short tap / long press zoom / repeat-tap attack / house tap bomb).
-- Enemy spawn rules, A* routing for ground / water, takokong (boss) flow.
+- Enemy spawn rules, A\* routing for ground / water, takokong (boss) flow.
 - 8 bomb jutsu effects and trap-style bombs (mines / sentries / decoys / multi-hit).
 - Map rotation, screenshots, pause phase, sound (Howler.js).
 - 306 tests across 16 files covering domain rules, scene helpers, and storage.
@@ -167,13 +167,13 @@ rotation, the map needs a radius of at least ≈ 577 px.
 
 The chosen geometry:
 
-| constant         | value | derivation                              |
-| ---------------- | ----- | --------------------------------------- |
-| `MAP_COLS`       | 43    | wraps the inner 19×25 playable area     |
-| `MAP_ROWS`       | 43    | square map so radius is consistent      |
-| `TILE_SIZE`      | 28 px | unchanged                               |
-| `MAP_RADIUS_TILES` | 21.5 | half of `MAP_COLS` / `MAP_ROWS`         |
-| `MAP_RADIUS_PX`  | 602   | `21.5 × 28`; comfortably covers 576.9 px |
+| constant           | value | derivation                               |
+| ------------------ | ----- | ---------------------------------------- |
+| `MAP_COLS`         | 43    | wraps the inner 19×25 playable area      |
+| `MAP_ROWS`         | 43    | square map so radius is consistent       |
+| `TILE_SIZE`        | 28 px | unchanged                                |
+| `MAP_RADIUS_TILES` | 21.5  | half of `MAP_COLS` / `MAP_ROWS`          |
+| `MAP_RADIUS_PX`    | 602   | `21.5 × 28`; comfortably covers 576.9 px |
 
 `createInitialGameState` now calls `generateMap(43, 43)` and sets
 `player.panelX = player.panelY = 21` (= `floor(MAP_COLS / 2)`). The center

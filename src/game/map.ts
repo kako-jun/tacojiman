@@ -645,8 +645,7 @@ function tryGenerateGrid(cols: number, rows: number, rand: () => number): Grid {
   // 最終段は決定的スキャンにする（退化した乱数源でも field の出現を保証する）
   for (let x = 0; x < cols && fieldCount < 4; x++) {
     for (let y = 0; y < rows && fieldCount < 4; y++) {
-      if (grid[x][y] !== 'rice_field' || manhattanToCenter(x, y) <= 2)
-        continue
+      if (grid[x][y] !== 'rice_field' || manhattanToCenter(x, y) <= 2) continue
       grid[x][y] = 'field'
       fieldCount++
     }

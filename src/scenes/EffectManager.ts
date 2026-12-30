@@ -127,19 +127,12 @@ export class EffectManager {
    * ASCII `x` を使い PixiJS Text の wordWrap=false と合わせて改行誘発を防ぐ。
    */
   showMultiHit(x: number, y: number, count: number): void {
-    floatLabel(
-      this.container,
-      this.trackUpright,
-      `x${count} MULTI HIT`,
-      x,
-      y,
-      {
-        color: 0xffaa00,
-        fontSize: 20,
-        riseBy: 50,
-        duration: 1.0,
-      }
-    )
+    floatLabel(this.container, this.trackUpright, `x${count} MULTI HIT`, x, y, {
+      color: 0xffaa00,
+      fontSize: 20,
+      riseBy: 50,
+      duration: 1.0,
+    })
   }
 
   /**
