@@ -31,6 +31,13 @@ describe('generateMap', () => {
 
     expect(new Set(layouts).size).toBe(layouts.length)
   })
+
+  it('完了条件を満たせない極小マップでは無効なマップを返さず例外になる', () => {
+    expect(() => generateMap(3, 3, createSeededRandom(1))).toThrow(
+      /generateMap/
+    )
+    expect(generateMap(0, 0, createSeededRandom(1))).toEqual([])
+  })
 })
 
 function serializeMap(map: MapPanel[][]): string {
@@ -425,6 +432,22 @@ describe('generateMap — ランダム生成の完了条件（#65）', () => {
               (p.x === 0 || p.y === 0 || p.x === cols - 1 || p.y === rows - 1)
           )
           expect(edgePaths.length).toBeGreaterThan(0)
+          // 端 path は 3 辺以上に存在する（複数辺からの入口）
+          const edgeSides = new Set(
+            edgePaths.flatMap((p) => [
+              ...(p.x === 0 ? ['west'] : []),
+              ...(p.x === cols - 1 ? ['east'] : []),
+              ...(p.y === 0 ? ['north'] : []),
+              ...(p.y === rows - 1 ? ['south'] : []),
+            ])
+          )
+          expect(edgeSides.size).toBeGreaterThanOrEqual(3)
+          // 全 rail が家の陸ネットワークに含まれる（川で分断された区間の孤立なし）
+          for (const rail of allPanels(map).filter((p) => p.type === 'rail')) {
+            expect(land.has(`${rail.x},${rail.y}`)).toBe(true)
+          }
+          // 畑が必ず存在する
+          expect(allPanels(map).some((p) => p.type === 'field')).toBe(true)
           for (const edge of edgePaths) {
             expect(land.has(`${edge.x},${edge.y}`)).toBe(true)
             // findPath でも実際に家まで経路が返る

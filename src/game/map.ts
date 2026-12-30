@@ -371,7 +371,9 @@ function componentOf(
 
 /**
  * 生成直後のグリッドが完了条件を満たすか検証する。
- * - 家を含む陸ネットワークに、マップ端の全 path と station が含まれる
+ * - 家を含む陸ネットワークに、マップ端の全 path・全 rail と station が含まれる
+ *   （川で分断された rail 区間が孤立したまま残らないこと）
+ * - マップ端の path が 3 辺以上に存在する（複数辺からの入口）
  * - water / river は全体で 1 つの水ネットワークになり、river が存在する
  * - station が rail と隣接する
  */
@@ -382,6 +384,7 @@ function validateGrid(grid: Grid, center: { x: number; y: number }): boolean {
 
   const land = componentOf(grid, center, LAND_NETWORK)
   let edgePaths = 0
+  const edgeSides = new Set<string>()
   let stations = 0
   for (let x = 0; x < cols; x++) {
     for (let y = 0; y < rows; y++) {
@@ -389,8 +392,13 @@ function validateGrid(grid: Grid, center: { x: number; y: number }): boolean {
       const isEdge = x === 0 || y === 0 || x === cols - 1 || y === rows - 1
       if (type === 'path' && isEdge) {
         edgePaths++
+        if (x === 0) edgeSides.add('west')
+        if (x === cols - 1) edgeSides.add('east')
+        if (y === 0) edgeSides.add('north')
+        if (y === rows - 1) edgeSides.add('south')
         if (!land.has(`${x},${y}`)) return false
       }
+      if (type === 'rail' && !land.has(`${x},${y}`)) return false
       if (type === 'station') {
         stations++
         if (!land.has(`${x},${y}`)) return false
@@ -403,7 +411,7 @@ function validateGrid(grid: Grid, center: { x: number; y: number }): boolean {
       }
     }
   }
-  if (edgePaths === 0 || stations !== 1) return false
+  if (edgePaths === 0 || edgeSides.size < 3 || stations !== 1) return false
 
   let firstWater: { x: number; y: number } | null = null
   let waterCount = 0
@@ -488,11 +496,14 @@ function tryGenerateGrid(cols: number, rows: number, rand: () => number): Grid {
   if (Math.abs(railLine - railCenter) < 4) {
     railLine = railCenter + 4 <= railDim - 3 ? railCenter + 4 : railCenter - 4
   }
+  // 小さいマップでは ±4 補正が範囲外に出るため、補正後にもクランプする
+  railLine = Math.max(0, Math.min(railDim - 1, railLine))
   const railSpan = horizontal ? cols : rows
   const railCells: Array<{ x: number; y: number }> = []
   for (let along = 2; along <= railSpan - 3; along++) {
     const x = horizontal ? along : railLine
     const y = horizontal ? railLine : along
+    if (!inBounds(grid, x, y)) continue
     const type = grid[x][y]
     if (type === 'water' || type === 'river' || type === 'player_house')
       continue
@@ -532,8 +543,12 @@ function tryGenerateGrid(cols: number, rows: number, rand: () => number): Grid {
   for (const side of entrySides) {
     const sideAlongLen = side <= 1 ? rows : cols
     for (let attempt = 0; attempt < 8; attempt++) {
-      const along = randInt(rand, 2, Math.max(2, sideAlongLen - 3))
+      const along = Math.min(
+        randInt(rand, 2, Math.max(2, sideAlongLen - 3)),
+        sideAlongLen - 1
+      )
       const entry = edgeCell(side, 0, along, cols, rows)
+      if (!inBounds(grid, entry.x, entry.y)) continue
       const entryType = grid[entry.x][entry.y]
       if (entryType === 'water' || entryType === 'river') continue
       if (entryType === 'rice_field') grid[entry.x][entry.y] = 'path'
@@ -604,6 +619,20 @@ function tryGenerateGrid(cols: number, rows: number, rand: () => number): Grid {
       if (inBounds(grid, nx, ny)) pos = { x: nx, y: ny }
     }
   }
+  // クラスタ配置が確率で全滅したマップでも畑が必ず出るよう補充する
+  let fieldCount = 0
+  for (let x = 0; x < cols; x++) {
+    for (let y = 0; y < rows; y++) {
+      if (grid[x][y] === 'field') fieldCount++
+    }
+  }
+  for (let attempt = 0; attempt < 200 && fieldCount < 4; attempt++) {
+    const x = randInt(rand, 0, cols - 1)
+    const y = randInt(rand, 0, rows - 1)
+    if (grid[x][y] !== 'rice_field' || manhattanToCenter(x, y) <= 2) continue
+    grid[x][y] = 'field'
+    fieldCount++
+  }
 
   return grid
 }
@@ -613,6 +642,7 @@ export function generateMap(
   rows: number,
   rand: () => number = Math.random
 ): MapPanel[][] {
+  if (cols <= 0 || rows <= 0) return []
   const center = {
     x: Math.floor(cols / 2),
     y: Math.floor(rows / 2),
@@ -626,6 +656,13 @@ export function generateMap(
     attempt++
   ) {
     grid = tryGenerateGrid(cols, rows, rand)
+  }
+  // 引き直し上限でも満たせないサイズ・乱数列では、無効なマップを
+  // 黙って返さず明示的に失敗させる（「全シードで保証」の形を保つ）
+  if (!validateGrid(grid, center)) {
+    throw new Error(
+      `generateMap: 完了条件を満たすマップを生成できませんでした (${cols}x${rows})`
+    )
   }
 
   const map: MapPanel[][] = grid.map((col, x) =>

@@ -217,10 +217,26 @@ railway, per spec), and `water` / `river` form one water network. Other
 types have no connections.
 
 Before returning, `validateGrid` checks the completion invariants —
-every edge `path` and the `station` are in the house's land component,
-and all `water` / `river` tiles form a single water component — and
-regenerates with the advanced random stream (up to 100 attempts) if any
-check fails. Tests in `map.test.ts` assert the same invariants, plus
+every edge `path`, every `rail` tile and the `station` are in the house's
+land component (a rail segment split by the river must not stay orphaned),
+edge `path` tiles span at least 3 edges, and all `water` / `river` tiles
+form a single water component — and regenerates with the advanced random
+stream (up to 100 attempts) if any check fails. If no attempt passes
+(only possible for degenerate sizes/random streams), `generateMap`
+throws instead of silently returning an invalid map.
+
+Two deliberate scope decisions around the unified land network:
+
+- Player keyboard movement stays restricted to `path` / `player_house`
+  tiles (`tryMovePlayer` checks the target type in addition to
+  `connections`), so the connection change widens enemy routing only.
+- A ground enemy crossing the `station` tile is briefly inside the
+  existing station invincibility area (`checkAttackHit` has always
+  skipped enemies on `station` / `other_house` tiles). That rule is kept
+  as is; the crossing is rare and the alternative would special-case the
+  invincibility rule.
+
+Tests in `map.test.ts` assert the same invariants, plus
 seed determinism/diversity and the ground/water/underground spawn
 preconditions, across multiple seeds and both 43×43 and 19×25 sizes.
 
