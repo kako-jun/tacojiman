@@ -39,7 +39,7 @@ export interface EnemySpec {
 export const ENEMY_SPECS: Record<EnemyType, EnemySpec> = {
   ground: { type: 'ground', speed: 0.4, baseHp: 2, score: 1 },
   water: { type: 'water', speed: 0.35, baseHp: 2, score: 2 },
-  air: { type: 'air', speed: 0.6, baseHp: 1, score: 3 },
+  air: { type: 'air', speed: 0.6, baseHp: 2, score: 3 },
   underground: { type: 'underground', speed: 0.5, baseHp: 2, score: 4 },
   takokong: { type: 'takokong', speed: 0.8, baseHp: 42, score: 10 },
 }
