@@ -823,6 +823,42 @@ describe('checkAttackHit', () => {
     expect(state.enemies[0].speed).toBeCloseTo(0.4 * 1.5)
   })
 
+  it('#66: 水タコも被弾して生き残ると加速する', () => {
+    const state = makeStateWith([
+      {
+        id: 'w1',
+        type: 'water',
+        hp: 2,
+        speed: 0.35,
+        x: 10,
+        y: 0,
+        routeProgress: 0,
+        route: [],
+      },
+    ])
+    checkAttackHit(state, 0, 0, ATTACK_RANGE, ATTACK_DAMAGE, 1)
+    expect(state.enemies[0].speed).toBeCloseTo(0.35 * 1.5)
+  })
+
+  it('#66: タココングは takokongState が null の経路でも加速しない', () => {
+    const state = makeStateWith([
+      {
+        id: 'tk1',
+        type: 'takokong',
+        hp: 42,
+        speed: 0.8,
+        x: 0,
+        y: 0,
+        routeProgress: 0,
+        route: [],
+      },
+    ])
+    expect(state.takokongState).toBeNull()
+    checkAttackHit(state, 0, 0, ATTACK_RANGE, ATTACK_DAMAGE, 1)
+    expect(state.enemies[0].hp).toBe(41)
+    expect(state.enemies[0].speed).toBe(0.8)
+  })
+
   it('HP<=0 で敵を除去しスコアを加算', () => {
     const state = makeStateWith([
       {

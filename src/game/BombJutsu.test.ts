@@ -41,6 +41,14 @@ describe('applyBombDamage', () => {
     expect(result.hitResults.has('a')).toBe(false)
   })
 
+  it('#66: ボムで生き残った敵は加速しない（加速は通常攻撃のみ）', () => {
+    const enemy = makeEnemy('a', 3, 0, 0)
+    const state = makeState([enemy])
+    applyBombDamage(state, 'proton')
+    expect(state.enemies[0].hp).toBe(2)
+    expect(state.enemies[0].speed).toBe(1)
+  })
+
   it('proton: HP <= 0 の敵が state.enemies から除去される', () => {
     const state = makeState([makeEnemy('a', 1, 0, 0), makeEnemy('b', 3, 0, 0)])
     applyBombDamage(state, 'proton')
