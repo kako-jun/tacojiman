@@ -249,14 +249,17 @@ export class GameScene extends Container {
     this.takokongCleanupDone = false
     // ending → title → game の retry 時もマップ intro アニメを再生する
     this.introPlayed = false
-    this.state.phase = 'playing'
+    // #60: phase は state の値をそのまま復元する（'playing' 固定にしない）。
+    // ready/paused/ending のスナップショットからもその phase で起動できる。
+    // 通常のゲーム開始は呼び出し側（main.ts）が phase='playing' の state を渡す。
     this.pointerDownAtMs = null
     this.pointerDownPos = null
     this.isLongPressing = false
     this.nowMs = 0
     this.takokongHpBar.clear()
     this.takokongCountdownText.visible = false
-    this.pauseOverlayText.visible = false
+    // #60: paused で復元した場合はポーズ表示も出した状態で起動する
+    this.pauseOverlayText.visible = this.state.phase === 'paused'
     this.trailHistory.clear()
     this.trailGraphics.clear()
     this.lastTrailSampleMs = 0
