@@ -1,5 +1,10 @@
 # tacojiman（タコジマン）
 
+<p>
+  <a href="https://nostalgic.llll-ll.com"><img src="https://api.nostalgic.llll-ll.com/visit?action=increment&id=github-ae48f137&format=image&theme=github" alt="Visitors" align="middle"></a>
+  <a href="https://nostalgic.llll-ll.com/yokoso"><img src="https://api.nostalgic.llll-ll.com/yokoso?action=get&id=github-ae48f137&format=image" alt="Welcome" align="middle"></a>
+</p>
+
 朝の蛸島駅で繰り広げられる3分間の忍術バトルゲーム
 
 ## 🎮 ゲーム概要
