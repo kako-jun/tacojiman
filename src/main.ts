@@ -50,12 +50,14 @@ async function bootstrap(): Promise<void> {
   const gameScene = new GameScene()
 
   const titleScene = new TitleScene(() => {
-    gameScene.initWithState(createInitialGameState())
+    // #60: initWithState は phase を state から復元するため、通常開始は
+    // ここで明示的に 'playing' を渡す（createInitialGameState は 'ready'）
+    gameScene.initWithState({ ...createInitialGameState(), phase: 'playing' })
     sceneManager.show('game')
   })
 
   const endingScene = new EndingScene(() => {
-    gameScene.initWithState(createInitialGameState())
+    gameScene.initWithState({ ...createInitialGameState(), phase: 'playing' })
     titleScene.refresh()
     sceneManager.show('title')
   })

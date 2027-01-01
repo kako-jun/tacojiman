@@ -24,6 +24,13 @@ arbitrary game situation. Future features such as enemies, camera, bomb jutsu,
 UI, and ending transitions should preserve this contract so tests and debug
 screens can recreate any state directly.
 
+Since #60, `initWithState` restores `state.phase` as given instead of forcing
+`'playing'`: a snapshot can be started in any phase (`ready` / `paused` /
+`playing` / `ending`), and a `paused` snapshot also restores the PAUSE overlay.
+The normal game start therefore passes `phase: 'playing'` explicitly in
+`main.ts` (`createInitialGameState()` itself stays at `'ready'`). Round-trip
+coverage lives in `src/scenes/GameScene.test.ts`.
+
 ## Current Scope
 
 The PixiJS port now covers the full gameplay loop:
@@ -36,7 +43,7 @@ The PixiJS port now covers the full gameplay loop:
 - Enemy spawn rules, A\* routing for ground / water, takokong (boss) flow.
 - 8 bomb jutsu effects and trap-style bombs (mines / sentries / decoys / multi-hit).
 - Map rotation, screenshots, pause phase, sound (Howler.js).
-- 306 tests across 16 files covering domain rules, scene helpers, and storage.
+- 317 tests across 17 files covering domain rules, scene helpers, and storage.
 
 ## Enemy Spawn System (#31)
 
