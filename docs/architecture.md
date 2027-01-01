@@ -43,7 +43,7 @@ The PixiJS port now covers the full gameplay loop:
 - Enemy spawn rules, A\* routing for ground / water, takokong (boss) flow.
 - 8 bomb jutsu effects and trap-style bombs (mines / sentries / decoys / multi-hit).
 - Map rotation, screenshots, pause phase, sound (Howler.js).
-- 317 tests across 17 files covering domain rules, scene helpers, and storage.
+- 319 tests across 17 files covering domain rules, scene helpers, and storage.
 
 ## Enemy Spawn System (#31)
 
