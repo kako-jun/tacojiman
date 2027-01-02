@@ -1,6 +1,6 @@
 # tacojiman（タコジマン）
 
-[![CI](https://github.com/kako-jun/tacojiman/actions/workflows/ci.yml/badge.svg)](https://github.com/kako-jun/tacojiman/actions/workflows/ci.yml)
+[![CI](https://github.com/kako-jun/tacojiman/actions/workflows/ci.yml/badge.svg)](https://github.com/kako-jun/tacojiman/actions/workflows/ci.yml) [![License: All rights reserved](https://img.shields.io/badge/License-All%20rights%20reserved-lightgrey.svg)](LICENSE)
 
 <p>
   <a href="https://nostalgic.llll-ll.com"><img src="https://api.nostalgic.llll-ll.com/visit?action=increment&id=github-ae48f137&format=image&theme=github" alt="Visitors" align="middle"></a>
